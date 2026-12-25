@@ -18,6 +18,8 @@ This is a layout change, so it looks the same in any theme. Both images show the
 
 - **Needs you comes first.** Questions, approvals and failures are at the top, followed by finished work you haven't opened and threads back from a snooze. Working, Pinned, Recents, Snoozed and Settled come after. A pinned thread moves to Working while it runs. When it finishes it waits in Needs you until you open it, then returns to Pinned.
 - **Rows say what the agent wants.** The second line shows the question or the command waiting for approval. Other rows show the project there.
+- **Open reviews count as waiting on you.** A thread whose agent waits on a [Plannotator](https://github.com/backnotprop/plannotator) review, or on an unanswered vikalpa card, stays in Needs you until you respond.
+- **An eye marks watching threads.** It shows on threads that watch a pull request or run a monitor. Hover it to see which one.
 - **One button on hover.** Settle and Snooze no longer sit where you click to open a thread. They are in the ⋯ menu, with Pin and the rest.
 - **More threads fit.** Rows are two lines of 13 px text, and the model logo is gone from the sidebar.
 - **Themes keep working.** Your theme sets the colors, fonts and artwork. It can't resize or rearrange the rows.
@@ -84,6 +86,7 @@ Known limits:
 - The "Boring sidebar" setting in Labs is off here, because this sidebar groups by what needs you and not by project. The project filter still works.
 - Settling several threads by sweeping the pointer down the list is gone with the Settle button. Select several threads and right-click instead.
 - Threads in a thread group stay with their group and don't move to Needs you.
+- A vikalpa card is recognized once you open its thread in that browser. Before that, the thread is in Needs you as unread, unless you already read it on another device.
 - New labels, such as "Needs you", are in English only.
 
 ## What is in this repository
@@ -98,7 +101,7 @@ Prebuilt `dist/` archives are attached to [GitHub Releases](https://github.com/s
 
 ## Your data
 
-Triage adds no servers, accounts or analytics. It talks to the same T3 Code server as the bundled frontend, and T3 Code's own data handling and analytics settings are unchanged. The one setting it stores, in the app's local storage, is whether the Working section is open.
+Triage adds no servers, accounts or analytics. It talks to the same T3 Code server as the bundled frontend, and T3 Code's own data handling and analytics settings are unchanged. In the app's local storage it keeps whether the Working section is open, and the ids and times of vikalpa cards it has seen.
 
 ## Credits and license
 

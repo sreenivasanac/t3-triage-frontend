@@ -25827,7 +25827,7 @@ index 53674a3e..1c1e7bb0 100644
            type: "success",
            title: m(msg`Cloned ${{ name }}`),
 diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
-index 69edfcef..46ca4830 100644
+index 69edfcef..a6bd7421 100644
 --- a/apps/web/src/components/Sidebar.browser.test.tsx
 +++ b/apps/web/src/components/Sidebar.browser.test.tsx
 @@ -31,7 +31,7 @@ import { isMacPlatform } from "@t3tools/shared/keybindings";
@@ -25839,7 +25839,15 @@ index 69edfcef..46ca4830 100644
  
  import { act, fakeTimers, render, stubGlobal } from "../../test/render";
  import { openCommandPalette } from "../commandPaletteBus";
-@@ -94,7 +94,7 @@ vi.mock("../commandPaletteBus", () => ({
+@@ -46,6 +46,7 @@ import {
+   readEnvironmentServerConfigLoaded,
+   readThreadShell,
+   useProjects,
++  useQuietThreadShell,
+   useQuietThreadShells,
+   useServerConfigs,
+ } from "../state/entities";
+@@ -94,7 +95,7 @@ vi.mock("../commandPaletteBus", () => ({
    isCommandPaletteOpen: () => false,
  }));
  vi.mock("./sidebar/SidebarChrome", () => ({
@@ -25848,7 +25856,7 @@ index 69edfcef..46ca4830 100644
    SidebarChromeFooter: () => null,
  }));
  
-@@ -617,7 +617,9 @@ describe("sidebar render isolation", () => {
+@@ -617,7 +618,9 @@ describe("sidebar render isolation", () => {
      expect(router.state.location.pathname).toBe("/local/thread-1");
  
      await act(() => selection.clearSelection());
@@ -25859,7 +25867,7 @@ index 69edfcef..46ca4830 100644
      expect(settle).toHaveBeenCalledExactlyOnceWith({
        environmentId: settledThread.environmentId,
        input: { threadId: settledThread.id },
-@@ -626,82 +628,6 @@ describe("sidebar render isolation", () => {
+@@ -626,82 +629,6 @@ describe("sidebar render isolation", () => {
    });
  });
  
@@ -25942,7 +25950,7 @@ index 69edfcef..46ca4830 100644
  describe("sidebar thread click", () => {
    // regression: #40715 macOS counts quick clicks on different rows, so the next row got detail 2 and was ignored
    it("opens another thread when the click arrives with a double-click count", async () => {
-@@ -948,65 +874,25 @@ function overflowingParts(card: HTMLElement) {
+@@ -948,65 +875,25 @@ function overflowingParts(card: HTMLElement) {
  describe("sidebar thread card layout", () => {
    const states = ["plain", "long", "linked", "working", "pinned"] as const;
    const RUNNING_TERMINALS = ["term-1"];
@@ -26017,14 +26025,14 @@ index 69edfcef..46ca4830 100644
          bottom: [],
          hidden: [
            "projectIcon",
-@@ -1018,119 +904,14 @@ describe("sidebar thread card layout", () => {
+@@ -1018,119 +905,14 @@ describe("sidebar thread card layout", () => {
            "subagents",
            "pullRequest",
            "issues",
 +          "time",
          ],
 -        keep: ["middle", "bottom"],
-       },
+-      },
 -      heights: [64, 64, 64, 64, 64],
 -    },
 -    {
@@ -26035,7 +26043,7 @@ index 69edfcef..46ca4830 100644
 -        bottom: ["spacer", "agents"],
 -        hidden: ["branch", "terminals", "pullRequest", "issues", "time"],
 -        keep: ["middle", "bottom"],
--      },
+       },
 -      heights: [82, 82, 82, 82, 82],
 -    },
 -    {
@@ -26140,7 +26148,7 @@ index 69edfcef..46ca4830 100644
      const environments = "environments" in row ? row.environments : 1;
      const scale = ("fontSize" in row ? row.fontSize : 16) / 16;
      await using _viewport = await useDesktopViewport();
-@@ -1260,17 +1041,17 @@ describe("sidebar thread card layout", () => {
+@@ -1260,17 +1042,17 @@ describe("sidebar thread card layout", () => {
      if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
        await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
      }
@@ -26162,7 +26170,7 @@ index 69edfcef..46ca4830 100644
        expect(overflowingParts(card), state).toEqual([]);
        const issueKey = card.querySelector<HTMLElement>(
          '[aria-label^="Issue ABCDE-1234"] span > span',
-@@ -1300,29 +1081,11 @@ describe("sidebar thread card layout", () => {
+@@ -1300,29 +1082,11 @@ describe("sidebar thread card layout", () => {
            );
          }
        }
@@ -26195,7 +26203,7 @@ index 69edfcef..46ca4830 100644
        const resolved = resolveSidebarRowLayout(layout);
        const placesEnvironment = (["top", "middle", "bottom"] as const).some((line) =>
          resolved[line].some((token) => token.id === "environment"),
-@@ -1331,7 +1094,9 @@ describe("sidebar thread card layout", () => {
+@@ -1331,7 +1095,9 @@ describe("sidebar thread card layout", () => {
        const showsEnvironment =
          card.querySelector(`[aria-label="${environmentLabel}"]`) !== null ||
          card.textContent?.includes(environmentLabel) === true;
@@ -26206,7 +26214,7 @@ index 69edfcef..46ca4830 100644
        const title = screen.getByText(thread(state).title, { exact: true }).first().element();
        expect(title.getBoundingClientRect().width, state).toBeGreaterThan(0);
        // Hover swaps the status label for the row's controls.
-@@ -1439,6 +1204,54 @@ describe("sidebar thread card layout", () => {
+@@ -1439,6 +1205,95 @@ describe("sidebar thread card layout", () => {
      expect(badge?.textContent).toBe("4");
      expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
    });
@@ -26257,6 +26265,47 @@ index 69edfcef..46ca4830 100644
 +    await using screen = await render(sidebar);
 +    await expect.element(screen.getByText("stopped")).toBeVisible();
 +    await expect.element(screen.getByRole("button", { name: /^Working/ })).not.toBeInTheDocument();
++  });
++
++  it("lists an open Plannotator review in Needs you and marks a watching thread with an eye", async () => {
++    await using _viewport = await useDesktopViewport();
++    using stack = new DisposableStack();
++    const previousSettings = getClientSettings();
++    stack.defer(() => __setClientSettingsForTests(previousSettings));
++    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
++    const proj = project("t3code");
++    const waitingOn = (id: string, command: string, kind: "command" | "monitor") =>
++      makeThreadFixture({
++        environmentId: proj.environmentId,
++        id: ThreadId.make(id),
++        projectId: proj.id,
++        title: id,
++        pendingBackgroundTasks: [{ taskId: id, kind, command }],
++      });
++    vi.mocked(useProjects).mockReturnValue([proj]);
++    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
++    const threads = [
++      waitingOn("review", "plannotator annotate plan.md --gate", "command"),
++      waitingOn("watch", "tail -f build.log", "monitor"),
++    ];
++    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
++    // Each row reads its own live thread, which doesn't carry the list's marks.
++    vi.mocked(useQuietThreadShell).mockImplementation(
++      (ref) => threads.find((thread) => thread.id === ref?.threadId) ?? null,
++    );
++    stack.defer(() => vi.mocked(useQuietThreadShell).mockReset());
++    await using screen = await render(
++      <SidebarProvider>
++        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
++      </SidebarProvider>,
++    );
++    await expect.element(screen.getByRole("heading", { name: /^Needs you\s*1$/ })).toBeVisible();
++    await expect.element(screen.getByRole("button", { name: /^review, Needs you/ })).toBeVisible();
++    const eyes = screen.container.querySelectorAll('[aria-label="Watching tail -f build.log"]');
++    expect(eyes).toHaveLength(1);
++    expect(eyes[0]?.closest("[data-thread-item]")?.getAttribute("data-thread-item")).toMatch(
++      /watch$/,
++    );
 +  });
  });
  
@@ -26536,7 +26585,7 @@ index 07ad4b07..b948495d 100644
    expect(hit(edge.right - 2, edge.top + edge.height / 2)).toBe(projects);
  });
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 00df0acc..361a6465 100644
+index 00df0acc..4c5bad54 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
 @@ -190,10 +190,15 @@ import {
@@ -26565,7 +26614,15 @@ index 00df0acc..361a6465 100644
  } from "../composerDraftStore";
  import { useComposerHandleContext } from "../composerHandleContext";
  import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
-@@ -411,7 +417,7 @@ const REVEAL_ROW_CLASS_NAME =
+@@ -303,6 +309,7 @@ import {
+   SidebarSectionHeader,
+   SidebarSectionPlaceholder,
+ } from "./sidebar/SidebarListMarkers";
++import { useThreadsWaitingOnUser } from "./sidebar/waitsOnUser";
+ 
+ declare module "@tanstack/react-router" {
+   interface HistoryState {
+@@ -411,7 +418,7 @@ const REVEAL_ROW_CLASS_NAME =
    "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
  const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
  const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
@@ -26574,7 +26631,7 @@ index 00df0acc..361a6465 100644
  
  const inboxReturns = createInboxReturnTracker();
  
-@@ -571,7 +577,7 @@ function useSidebarThreads(input: {
+@@ -571,7 +578,7 @@ function useSidebarThreads(input: {
    );
    const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
      WORKING_SHELF_EXPANDED_KEY,
@@ -26583,7 +26640,7 @@ index 00df0acc..361a6465 100644
      Schema.Boolean,
    );
    // Shared with the old per-project sidebar, so folders keep their open state.
-@@ -602,8 +608,17 @@ function useSidebarThreads(input: {
+@@ -602,8 +609,17 @@ function useSidebarThreads(input: {
      clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
    });
  
@@ -26603,7 +26660,7 @@ index 00df0acc..361a6465 100644
    // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
    const olderSettledShelf = useOlderSettledShelf({
      scopes: resolveOlderSettledScopes({
-@@ -665,16 +680,18 @@ function useSidebarThreads(input: {
+@@ -665,16 +681,18 @@ function useSidebarThreads(input: {
            };
          });
    const orderedThreads = [
@@ -26623,7 +26680,7 @@ index 00df0acc..361a6465 100644
      [pinnedThreads, "pinned"],
      [activeThreads, "active"],
      [workingThreads, "working"],
-@@ -685,12 +702,17 @@ function useSidebarThreads(input: {
+@@ -685,12 +703,17 @@ function useSidebarThreads(input: {
    }
    return {
      ...partition,
@@ -26641,7 +26698,7 @@ index 00df0acc..361a6465 100644
              ...pinnedThreads,
              ...activeThreads,
              ...workingThreads,
-@@ -833,6 +855,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
+@@ -833,6 +856,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
      visibleThreads: partition.visibleThreads,
      searchableThreads: partition.searchableThreads,
      snoozeNow: preciseNow,
@@ -26649,7 +26706,7 @@ index 00df0acc..361a6465 100644
      inboxReturnAt: inboxObservation.returnedAt,
    };
  }
-@@ -992,7 +1015,7 @@ const SIDEBAR_DRAG_DISTANCE = 6;
+@@ -992,7 +1016,7 @@ const SIDEBAR_DRAG_DISTANCE = 6;
  // dnd-kit's 20% edge zone at full speed runs the list away while the pointer rests near the bottom.
  const SIDEBAR_AUTO_SCROLL: AutoScrollOptions = { threshold: { x: 0, y: 0.05 }, acceleration: 3 };
  
@@ -26658,7 +26715,7 @@ index 00df0acc..361a6465 100644
  
  const scrollRecentSearchIntoView = (node: HTMLElement | null) => {
    node?.scrollIntoView({ block: "nearest" });
-@@ -1100,7 +1123,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1100,7 +1124,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        );
      },
    });
@@ -26667,7 +26724,22 @@ index 00df0acc..361a6465 100644
    const manualProjectOrder = useClientSettings(
      (settings) => settings.sidebarProjectSortOrder === "manual",
    );
-@@ -1333,7 +1356,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1234,10 +1258,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
+   const showThreadList = !isSearchingThreads && !showRecentSearches;
+   const allThreads = useQuietThreadShells(isSearchingThreads);
+-  const threads =
++  const threads = useThreadsWaitingOnUser(
+     excludedEnvironmentIds.size === 0
+       ? allThreads
+-      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
++      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId)),
++    routeThreadRef,
++  );
+   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
+   const listedThreads =
+     promotingDraftThreadKeys.length === 0
+@@ -1333,7 +1359,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const stayOnRouteThread = (threadKey: string) =>
      setDepartingThreadKey((current) => (current === threadKey ? null : current));
    const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
@@ -26678,7 +26750,7 @@ index 00df0acc..361a6465 100644
    const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
    const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
    const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
-@@ -1452,6 +1477,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1452,6 +1480,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    );
  
    const {
@@ -26686,7 +26758,7 @@ index 00df0acc..361a6465 100644
      pinnedThreads,
      draggableThreadKeys,
      activeThreads,
-@@ -2050,6 +2076,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2050,6 +2079,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const isContextDrag =
      projectFolders !== null ||
      dragState?.contextDrag === true ||
@@ -26694,7 +26766,7 @@ index 00df0acc..361a6465 100644
      dragState?.activeSection === "working";
    const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
    const finishThreadDrag = (started: boolean) => {
-@@ -2358,11 +2385,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2358,11 +2388,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        16;
      // dnd-kit compensates for the headers above the lifted row once, on pickup.
      dragScrollRef.current =
@@ -26716,7 +26788,7 @@ index 00df0acc..361a6465 100644
              outside: false,
            }
          : null;
-@@ -2403,7 +2438,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2403,7 +2441,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      }
      dragCarriedRef.current = carried;
      const firstShelf = list?.querySelector(
@@ -26725,7 +26797,7 @@ index 00df0acc..361a6465 100644
      );
      const scale = labelHeight / SIDEBAR_DRAG_LABEL_HEIGHT;
      // Match the sorting strategy's measured card height and fallback when the list has only slim rows.
-@@ -2432,7 +2467,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2432,7 +2470,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        // Two labels, the hints, and a slim row turning into a card, less the space above the shelves
        // and the room the list gains for the labels.
        reach:
@@ -26734,7 +26806,7 @@ index 00df0acc..361a6465 100644
          hints * (36 * scale + 1) +
          cardGrowth -
          (firstShelf ? Number.parseFloat(getComputedStyle(firstShelf).marginTop) : 0) -
-@@ -2453,7 +2488,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2453,7 +2491,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      showThreadList &&
      draftIds.length === 0 &&
      !hasProjectFolders &&
@@ -26747,7 +26819,7 @@ index 00df0acc..361a6465 100644
        0 &&
      (settledCount === 0 || scopedProjectGroups.length > 0);
    const showEmptyState = useComposerDraftStore(
-@@ -2503,7 +2542,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2503,7 +2545,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
      if (
        !hasProjectFolders &&
@@ -26757,7 +26829,7 @@ index 00df0acc..361a6465 100644
          activeThreads.length +
          workingThreads.length +
          snoozedThreads.length +
-@@ -2512,17 +2552,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -2512,17 +2555,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
      ) {
        return [];
      }
@@ -26785,7 +26857,7 @@ index 00df0acc..361a6465 100644
      if (snoozedThreads.length > 0) {
        items.push({ kind: "marker", marker: "snoozed-header" });
        items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
-@@ -3291,7 +3336,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3291,7 +3339,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            projectByKey.get(`${session.environmentId}:${session.projectId}`)?.workspaceRoot;
          const clicked = await settlePromise(() =>
            api.contextMenu.show(
@@ -26794,7 +26866,7 @@ index 00df0acc..361a6465 100644
                {
                  hasPath: Boolean(workspacePath),
                  hasBranch: Boolean(session.branch),
-@@ -3372,9 +3417,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3372,9 +3420,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
          );
          // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
          const wasPoppedOut = isThreadPoppedOut(threadRef);
@@ -26810,7 +26882,7 @@ index 00df0acc..361a6465 100644
                {
                  canOperate: readEnvironmentScope(
                    threadRef.environmentId,
-@@ -3404,9 +3454,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3404,9 +3457,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                  // With Labs off, an open window still offers its way back.
                  canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                  isPoppedOut: wasPoppedOut,
@@ -26821,7 +26893,7 @@ index 00df0acc..361a6465 100644
                  supports: {
                    settlement: configLoaded,
                    snooze: configLoaded,
-@@ -3420,9 +3468,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3420,9 +3471,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
              ),
              position,
              source,
@@ -26833,7 +26905,7 @@ index 00df0acc..361a6465 100644
          if (clicked._tag === "Failure" || clicked.value === null) return;
          if (
            threadActionRequiresOperate(clicked.value) &&
-@@ -3515,6 +3564,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3515,6 +3567,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
              if (toast) toastManager.add(toast);
              return;
            }
@@ -26843,7 +26915,7 @@ index 00df0acc..361a6465 100644
            case "mark-unread":
              markThreadUnread(threadRef);
              return;
-@@ -3610,6 +3662,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3610,6 +3665,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
        handleThreadContextMenu(threadRef, position, source, true),
    );
  
@@ -26861,7 +26933,7 @@ index 00df0acc..361a6465 100644
    // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
    useEffect(() => {
      const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
-@@ -3731,7 +3794,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3731,7 +3797,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
    return (
      <SidebarFolderDrop>
@@ -26892,7 +26964,7 @@ index 00df0acc..361a6465 100644
        <SidebarContent
          ref={sidebarContentRef}
          className={cn(
-@@ -3740,9 +3825,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3740,9 +3828,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
            dragState !== null &&
              !isContextDrag &&
              !groupOutlines.has(dragState.activeKey) &&
@@ -26909,7 +26981,7 @@ index 00df0acc..361a6465 100644
          )}
          fixedHeader={
            <SidebarGroup
-@@ -3760,25 +3849,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -3760,25 +3852,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
              }}
            >
              <SidebarThreadHeader
@@ -26935,7 +27007,7 @@ index 00df0acc..361a6465 100644
                onNewThread={handleNewThreadClick}
                newThreadDisabled={projects.length === 0}
                newThreadShortcutLabel={newThreadShortcutLabel}
-@@ -4056,8 +4126,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4056,8 +4129,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                        const threadKey = scopedThreadKey(
                          scopeThreadRef(thread.environmentId, thread.id),
                        );
@@ -26945,7 +27017,7 @@ index 00df0acc..361a6465 100644
                        const outline = outlines.get(threadKey);
                        const rowVariant = outline
                          ? "outline"
-@@ -4343,13 +4412,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4343,13 +4415,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                          continue;
                        }
                        switch (item.marker) {
@@ -26974,7 +27046,7 @@ index 00df0acc..361a6465 100644
                                isDropTarget={dragTargetSection === "pinned"}
                              />,
                            );
-@@ -4359,8 +4442,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4359,8 +4445,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              <SidebarDragBoundary
                                key="pinned-divider"
                                marker="pinned-divider"
@@ -26989,7 +27061,7 @@ index 00df0acc..361a6465 100644
                                isDropTarget={dragTargetSection === "active"}
                              />,
                            );
-@@ -4370,7 +4457,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4370,7 +4460,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              <SidebarSectionPlaceholder
                                key="active-placeholder"
                                marker="active-placeholder"
@@ -26998,7 +27070,7 @@ index 00df0acc..361a6465 100644
                                showHint={
                                  from !== null &&
                                  (activeThreads.length === 0 ||
-@@ -4388,7 +4475,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4388,7 +4478,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              <SidebarSectionHeader
                                key="working-shelf-header"
                                marker="working-header"
@@ -27006,7 +27078,7 @@ index 00df0acc..361a6465 100644
                                label={gt({ context: "sidebar section" })`Working`}
                                count={workingThreads.length}
                                toggle={{
-@@ -4403,7 +4489,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4403,7 +4492,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              <SidebarSectionHeader
                                key="snoozed-shelf-header"
                                marker="snoozed-header"
@@ -27015,7 +27087,7 @@ index 00df0acc..361a6465 100644
                                label={gt({ context: "sidebar section" })`Snoozed`}
                                count={snoozedThreads.length}
                                toggle={{
-@@ -4418,9 +4504,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -4418,9 +4507,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                              <SidebarSectionHeader
                                key="settled-shelf-header"
                                marker="settled-header"
@@ -27567,15 +27639,17 @@ index 675cef46..50c7e518 100644
    );
  }
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index ed3a4eb7..805e2a22 100644
+index ed3a4eb7..48736c3c 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-@@ -3,23 +3,17 @@ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
+@@ -3,23 +3,19 @@ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
  import { useAtomMount, useAtomValue } from "@effect/atom-react";
  import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
  import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 +import { ThreadRowMenuButton } from "./ThreadRowMenuButton";
 +import { useThreadAsk } from "./useThreadAsk";
++import { threadWatches } from "./threadWatches";
++import { withListedWait } from "./waitsOnUser";
  import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 -import { discardComposerDraft } from "../../lib/discardComposerDraft";
  import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
@@ -27596,7 +27670,7 @@ index ed3a4eb7..805e2a22 100644
  import {
    resolveSettledThreadTimestamp,
    resolveThreadActivityTimestamp,
-@@ -47,12 +41,10 @@ import {
+@@ -47,12 +43,11 @@ import {
    AlarmClockOffIcon,
    ArrowRightLeftIcon,
    BotIcon,
@@ -27606,10 +27680,11 @@ index ed3a4eb7..805e2a22 100644
    CircleDashedIcon,
    CircleDotDashedIcon,
 -  ClockIcon,
++  EyeIcon,
    FolderGit2Icon,
    GitBranchIcon,
    PinIcon,
-@@ -61,7 +53,6 @@ import {
+@@ -61,7 +56,6 @@ import {
    TerminalIcon,
    Undo2Icon,
    UnplugIcon,
@@ -27617,7 +27692,7 @@ index ed3a4eb7..805e2a22 100644
  } from "lucide-react";
  import {
    memo,
-@@ -72,7 +63,6 @@ import {
+@@ -72,7 +66,6 @@ import {
    type CSSProperties,
    type KeyboardEvent as ReactKeyboardEvent,
    type MouseEvent as ReactMouseEvent,
@@ -27625,7 +27700,7 @@ index ed3a4eb7..805e2a22 100644
    type ReactNode,
  } from "react";
  import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
-@@ -87,11 +77,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
+@@ -87,11 +80,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
  import { vcsEnvironment, vcsBranchRevalidation } from "../../state/vcs";
  import { useEnvironmentQuery } from "../../state/query";
  import { threadEnvironment } from "../../state/threads";
@@ -27638,7 +27713,7 @@ index ed3a4eb7..805e2a22 100644
  import { formatRelativeTime, parseTimestampDate } from "../../timestampFormat";
  import type { SidebarThreadSummary } from "../../types";
  import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-@@ -137,12 +123,7 @@ import {
+@@ -137,12 +126,7 @@ import {
    useLinkedThreadPullRequestWithSupport,
    ThreadSearchPullRequestNumber,
  } from "../ThreadStatusIndicators";
@@ -27652,7 +27727,7 @@ index ed3a4eb7..805e2a22 100644
  import { useQuietThreadShell } from "../../state/entities";
  import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
  import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
-@@ -153,7 +134,6 @@ import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../provi
+@@ -153,7 +137,6 @@ import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../provi
  import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
  import { InlineButton } from "../ui/button";
  import { Kbd } from "../ui/kbd";
@@ -27660,7 +27735,7 @@ index ed3a4eb7..805e2a22 100644
  import { SharedTooltipTrigger } from "../ui/shared-tooltip";
  import {
    SidebarThreadHostPressureIcon,
-@@ -496,99 +476,6 @@ function SidebarThreadTooltip({
+@@ -496,99 +479,6 @@ function SidebarThreadTooltip({
    );
  }
  
@@ -27760,7 +27835,7 @@ index ed3a4eb7..805e2a22 100644
  type SortableThreadRowBag = Pick<
    ReturnType<typeof useSortable>,
    "listeners" | "setNodeRef" | "transform" | "transition" | "isDragging"
-@@ -605,7 +492,7 @@ export function sidebarCardHeightRem(input: {
+@@ -605,7 +495,7 @@ export function sidebarCardHeightRem(input: {
    reservesWrappedTitle: boolean;
  }): number {
    return (
@@ -27769,7 +27844,18 @@ index ed3a4eb7..805e2a22 100644
        20 +
        (input.middleFolds ? 0 : 24) +
        (input.bottomFolds ? 0 : input.titleLine === "bottom" ? 22 : 18) +
-@@ -813,6 +700,42 @@ export function resolveThreadStatusPresentation(
+@@ -668,8 +558,8 @@ export function SortableThreadRow(
+     liveThread === null
+       ? rowProps.thread
+       : rowProps.thread.runtime !== null
+-        ? asLaunchingThread(liveThread)
+-        : liveThread;
++        ? asLaunchingThread(withListedWait(liveThread, rowProps.thread))
++        : withListedWait(liveThread, rowProps.thread);
+   // Keyed by variant so a card/slim switch remounts the row.
+   return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
+ }
+@@ -813,6 +703,42 @@ export function resolveThreadStatusPresentation(
                        : null;
  }
  
@@ -27812,7 +27898,7 @@ index ed3a4eb7..805e2a22 100644
  /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
  export function resolveSidebarThreadStatus(
    thread: SidebarThreadSummary,
-@@ -1029,16 +952,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1029,16 +955,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      onContextMenu,
      onFileDropThreads,
      onRenameTitleChange,
@@ -27829,7 +27915,7 @@ index ed3a4eb7..805e2a22 100644
      readOpensPullRequestsInRightPanel,
      renamingTitle,
      thread,
-@@ -1047,11 +963,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1047,11 +966,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    } = props;
    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
    const threadKey = scopedThreadKey(threadRef);
@@ -27841,7 +27927,7 @@ index ed3a4eb7..805e2a22 100644
    const pendingSync = useAtomValue(
      threadEnvironment.pendingSyncAtom(thread.environmentId),
      (threads) => threads.has(thread.id),
-@@ -1083,12 +994,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1083,12 +997,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
    const terminalProcessCount = runningTerminalIds.length;
    const hasUnsentDraft = useThreadHasUnsentDraft(props.isRouteThread ? null : threadRef);
@@ -27854,7 +27940,7 @@ index ed3a4eb7..805e2a22 100644
    const gitCwd = thread.worktreePath ?? props.project?.workspaceRoot ?? null;
    const linkedPullRequestStatus = useLinkedThreadPullRequestWithSupport(
      thread.environmentId,
-@@ -1137,6 +1042,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1137,6 +1045,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      isSelected,
    });
    const isWokeStatus = topStatus?.icon === "woke";
@@ -27869,7 +27955,7 @@ index ed3a4eb7..805e2a22 100644
  
    const branchMismatch = resolveLocalCheckoutBranchMismatch({
      effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
-@@ -1184,8 +1097,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1184,8 +1100,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    const handleClick = (event: ReactMouseEvent) => {
      onThreadClick(event, threadRef);
    };
@@ -27878,7 +27964,7 @@ index ed3a4eb7..805e2a22 100644
    const handleContextMenu = (event: ReactMouseEvent) => {
      event.preventDefault();
      onContextMenu(threadRef, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
-@@ -1230,70 +1141,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1230,70 +1144,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
          addFolders: () => {},
        })
      : null;
@@ -27950,7 +28036,7 @@ index ed3a4eb7..805e2a22 100644
    const handlePrClick = (event: ReactMouseEvent<HTMLElement>, targetUrl?: string) => {
      const url = targetUrl ?? pr?.url ?? currentLinkedPr?.url;
      if (!url) return;
-@@ -1305,7 +1153,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1305,7 +1156,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    };
  
    const rowSurfaceClassName = cn(
@@ -27959,7 +28045,7 @@ index ed3a4eb7..805e2a22 100644
      variantAction === "unsettle" &&
        !props.isActive &&
        "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
-@@ -1398,7 +1246,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1398,7 +1249,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      <span
        ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
        className={cn(
@@ -27968,7 +28054,7 @@ index ed3a4eb7..805e2a22 100644
          sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
          shouldRecede ? "font-normal" : "font-medium",
          isRegeneratingTitle
-@@ -1512,39 +1360,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1512,39 +1363,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    const showPin =
      props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
    const pinIndicator = showPin ? (
@@ -28019,7 +28105,33 @@ index ed3a4eb7..805e2a22 100644
  
    const hostPressureIcon = (
      <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
-@@ -1840,13 +1667,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1641,6 +1471,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+         {runningSubagents}
+       </SharedTooltipTrigger>
+     ) : null;
++  const watches = threadWatches(thread);
++  const watchLabel = gt`Watching ${watches.join(", ")}`;
++  const watchBadge =
++    watches.length > 0 ? (
++      <SharedTooltipTrigger
++        render={<span role="img" aria-label={watchLabel} className="inline-flex shrink-0" />}
++        side="top"
++        label={watchLabel}
++      >
++        <EyeIcon aria-hidden className="size-3.5 text-icon-muted" />
++      </SharedTooltipTrigger>
++    ) : null;
+   // The status takes the time's place, wherever the layout puts the time.
+   const statusNode = pendingSync ? (
+     <PendingSyncLabel />
+@@ -1834,19 +1676,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+         },
+   );
+   const middleFolds = resolvedLines.middle === null;
+-  const bottomFolds = resolvedLines.bottom === null;
++  const bottomFolds = resolvedLines.bottom === null && watchBadge === null;
+   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
+   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
    // Read from the layout: agents folded in from another line join after it.
    const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
    const timeInStatusSlot = slotTime !== undefined;
@@ -28040,7 +28152,7 @@ index ed3a4eb7..805e2a22 100644
        className={cn(
          // A kept line holds its height with nothing on it.
          "mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
-@@ -1857,7 +1687,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1857,7 +1702,28 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
        )}
      >
@@ -28066,10 +28178,11 @@ index ed3a4eb7..805e2a22 100644
 +          </span>
 +        </>
 +      )}
++      {watchBadge}
      </div>
    );
    const titleLineItems = renderLine("middle", tokensFor("middle"));
-@@ -1890,14 +1740,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1890,14 +1756,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
            ? "[contain-intrinsic-size:auto_--spacing(6)]"
            : "[contain-intrinsic-size:auto_--spacing(9)]",
      );
@@ -28084,7 +28197,7 @@ index ed3a4eb7..805e2a22 100644
      return (
        <li
          data-thread-item={threadKey}
-@@ -1943,7 +1785,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1943,7 +1801,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
          ) : null}
          <ThreadHoverCardTrigger
            card={detailsTooltip}
@@ -28093,7 +28206,15 @@ index ed3a4eb7..805e2a22 100644
            render={
              <div
                ref={rowRef}
-@@ -2024,8 +1866,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2014,6 +1872,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+             {hostPressureIcon}
+             {multiline || !shows("terminals") ? null : terminalStatusIcon}
+             {multiline || !shows("issues") ? null : issueBadge}
++            {multiline ? null : watchBadge}
+             {isRegeneratingTitle ? (
+               <span role="status" className="sr-only">
+                 <T>Regenerating title</T>
+@@ -2024,8 +1883,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              ) : (
                <span
                  className={cn(
@@ -28103,7 +28224,7 @@ index ed3a4eb7..805e2a22 100644
                    props.sweepAction !== null && "hidden",
                    jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                  )}
-@@ -2033,14 +1874,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2033,14 +1891,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                  <span
                    className={cn(
                      "inline-flex justify-end tabular-nums text-secondary-label transition-opacity",
@@ -28119,7 +28240,7 @@ index ed3a4eb7..805e2a22 100644
                    )}
                  >
                    {pendingSync ? (
-@@ -2077,85 +1911,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2077,85 +1928,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                      </span>
                    )}
                  </span>
@@ -28206,7 +28327,7 @@ index ed3a4eb7..805e2a22 100644
                  {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
                </span>
              )}
-@@ -2173,10 +1929,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2173,10 +1946,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        data-sidebar-section={props.section}
        {...sortableRootProps}
        {...(fileDropHandlers ?? {})}
@@ -28219,7 +28340,7 @@ index ed3a4eb7..805e2a22 100644
          sortable?.isDragging && "relative z-20",
          props.dragInGroup && "ps-5",
        )}
-@@ -2184,7 +1940,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2184,7 +1957,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
      >
        <ThreadHoverCardTrigger
          card={detailsTooltip}
@@ -28228,7 +28349,7 @@ index ed3a4eb7..805e2a22 100644
          render={
            <div
              ref={rowRef}
-@@ -2194,6 +1950,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2194,6 +1967,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
              data-sidebar-parent={props.navigationParent}
              aria-label={accessibility.label}
              aria-current={accessibility.current}
@@ -28236,7 +28357,7 @@ index ed3a4eb7..805e2a22 100644
              data-testid="sidebar-row-card"
              aria-busy={isRegeneratingTitle || undefined}
              className={rowSurfaceClassName}
-@@ -2209,14 +1966,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2209,14 +1983,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
        >
          {/* Set through a class, not an inline height: without app CSS (browser tests), the
              unstyled contents would overflow a fixed height onto the next card. */}
@@ -28255,7 +28376,7 @@ index ed3a4eb7..805e2a22 100644
              className={cn(
                "flex min-w-0 gap-1.5",
                titleWraps && titleLine === "top" ? "h-10 items-start" : "h-5 items-center",
-@@ -2231,105 +1991,38 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -2231,105 +2008,38 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                )}
              >
                {draftIndicator}
@@ -28416,6 +28537,31 @@ index 00000000..8aebba46
 +      <EllipsisIcon aria-hidden className="size-4" />
 +    </button>
 +  );
++}
+diff --git a/apps/web/src/components/sidebar/threadWatches.ts b/apps/web/src/components/sidebar/threadWatches.ts
+new file mode 100644
+index 00000000..4ad35ff8
+--- /dev/null
++++ b/apps/web/src/components/sidebar/threadWatches.ts
+@@ -0,0 +1,19 @@
++import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
++import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
++
++/** What wakes a thread's agent on news: pull requests it watches, and monitors it left running. */
++export function threadWatches(
++  thread: Pick<EnvironmentThreadShell, "pullRequests" | "pendingBackgroundTasks">,
++): ReadonlyArray<string> {
++  return [
++    // Read from the links, since the task list leaves watches out while the agent runs.
++    ...(thread.pullRequests ?? []).flatMap((link) =>
++      link.watch === undefined || link.source === "stack-dismissed" ? [] : [`#${link.number}`],
++    ),
++    ...thread.pendingBackgroundTasks.flatMap((task) =>
++      task.kind === "monitor" && !isPullRequestWatchTask(task)
++        ? [task.description ?? task.command ?? task.taskId]
++        : [],
++    ),
++  ];
 +}
 diff --git a/apps/web/src/components/sidebar/triage.css b/apps/web/src/components/sidebar/triage.css
 new file mode 100644
@@ -28760,10 +28906,10 @@ index 00000000..7e0f6189
 +}
 diff --git a/apps/web/src/components/sidebar/useThreadAsk.ts b/apps/web/src/components/sidebar/useThreadAsk.ts
 new file mode 100644
-index 00000000..2932ab65
+index 00000000..8b6a6a66
 --- /dev/null
 +++ b/apps/web/src/components/sidebar/useThreadAsk.ts
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,100 @@
 +// From refurnish (MIT, Copyright (c) 2026 maria-rcks), https://github.com/maria-rcks/refurnish
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
@@ -28771,6 +28917,7 @@ index 00000000..2932ab65
 +import type { ScopedThreadRef } from "@t3tools/contracts";
 +import * as DateTime from "effect/DateTime";
 +import { useChildThreadInputs, useQuietThreadProjection } from "../../state/entities";
++import { latestCardTitle } from "./waitsOnUser";
 +
 +// A detail line shows one line of text, so a long reply or error is cut before it reaches the DOM.
 +const ASK_LINE_MAX_LENGTH = 160;
@@ -28813,7 +28960,9 @@ index 00000000..2932ab65
 +  if (approval && (!input || approval.createdAt >= input.createdAt)) {
 +    return firstTextLine(approval.detail) ?? firstTextLine(approval.reason);
 +  }
-+  return firstTextLine(input?.questions[0]?.question);
++  return firstTextLine(
++    input ? input.questions[0]?.question : latestCardTitle(projection.turnItems),
++  );
 +}
 +
 +export interface ThreadAsk {
@@ -28981,6 +29130,311 @@ index 00000000..f17c1a7c
 +    window.addEventListener("keydown", onKeyDown, true);
 +    return () => window.removeEventListener("keydown", onKeyDown, true);
 +  }, [onKeyDown]);
++}
+diff --git a/apps/web/src/components/sidebar/waitsOnUser.test.ts b/apps/web/src/components/sidebar/waitsOnUser.test.ts
+new file mode 100644
+index 00000000..f8ffb1c4
+--- /dev/null
++++ b/apps/web/src/components/sidebar/waitsOnUser.test.ts
+@@ -0,0 +1,89 @@
++import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
++import * as DateTime from "effect/DateTime";
++import { describe, expect, it } from "vite-plus/test";
++
++import { makeThreadFixture } from "../../test-fixtures";
++import { asWaitingOnUser, latestCardTitle, lookForAsk } from "./waitsOnUser";
++
++type Item = ThreadStructure["turnItems"][number];
++type Task = ReturnType<typeof makeThreadFixture>["pendingBackgroundTasks"][number];
++
++const CARD_AT = "2026-12-20T10:00:00.000Z";
++const card = (server: string) =>
++  ({
++    type: "dynamic_tool",
++    status: "completed",
++    toolName: `mcp__${server}__ask_decision`,
++    input: { title: "Storage for uploads" },
++    output: {
++      t3McpApp: {
++        attachmentId: "a1-html",
++        server,
++        tool: "ask_decision",
++        resourceUri: "ui://card",
++        prefersBorder: false,
++      },
++    },
++    completedAt: DateTime.makeUnsafe(CARD_AT),
++  }) as unknown as Item;
++const command = (nativeId: string, input: string) =>
++  ({
++    type: "command_execution",
++    id: `item-${nativeId}`,
++    status: "running",
++    nativeItemRef: { nativeId },
++    input,
++  }) as unknown as Item;
++const task = (fields: Partial<Task>): Task => ({ taskId: "task", kind: "command", ...fields });
++
++describe("threads that wait on the user outside T3 Code's own questions", () => {
++  it("counts an unanswered card until the user writes again", () => {
++    const wake = { latestUserMessageAt: "2026-12-20T10:05:00.000Z" };
++    const look = lookForAsk([card("vikalpa")], []);
++    expect(look.card).toBe(CARD_AT);
++    expect(latestCardTitle([card("vikalpa")])).toBe("Storage for uploads");
++    expect(lookForAsk([card("another-app")], []).card).toBeNull();
++    const waits = (latestUserAuthoredMessageAt: string | null) =>
++      asWaitingOnUser(makeThreadFixture({ ...wake, latestUserAuthoredMessageAt }), {
++        card: CARD_AT,
++        reviews: [],
++      }).hasPendingUserInput;
++    expect(waits("2026-12-20T09:59:00.000Z")).toBe(true);
++    expect(waits(null)).toBe(true);
++    expect(waits("2026-12-20T10:01:00.000Z")).toBe(false);
++  });
++
++  it.each([
++    [{ command: "cd /repo && plannotator annotate plan.md --gate --json" }, true],
++    [{ description: "/Users/me/.local/bin/plannotator review" }, true],
++    [{ command: "plannotator inbox read --wait" }, false],
++    [{ command: "plannotator annotate --help" }, false],
++    [{ command: "plannotator annotate-last --help" }, false],
++    [{ command: "pnpm test" }, false],
++  ])("reads an open Plannotator review from %o: %s", (fields, waits) => {
++    const thread = makeThreadFixture({ pendingBackgroundTasks: [task(fields)] });
++    const shown = asWaitingOnUser(thread, { card: undefined, reviews: [] });
++    expect(shown.hasPendingUserInput).toBe(waits);
++    expect(shown.pendingBackgroundTasks[0]?.needsUserAction).toBe(waits ? true : undefined);
++  });
++
++  it("finds the review behind a task that doesn't name its command", () => {
++    const tasks = [
++      task({ taskId: "call-1", description: "Ran command" }),
++      task({ taskId: "call-2", description: "Ran command" }),
++    ];
++    const look = lookForAsk(
++      [command("call-1", "plannotator annotate a.html"), command("call-2", "pnpm test")],
++      tasks,
++    );
++    const shown = asWaitingOnUser(makeThreadFixture({ pendingBackgroundTasks: tasks }), {
++      card: undefined,
++      reviews: look.reviews,
++    });
++    expect(shown.hasPendingUserInput).toBe(true);
++    expect(shown.pendingBackgroundTasks.map((shownTask) => shownTask.needsUserAction)).toEqual([
++      true,
++      undefined,
++    ]);
++  });
++});
+diff --git a/apps/web/src/components/sidebar/waitsOnUser.ts b/apps/web/src/components/sidebar/waitsOnUser.ts
+new file mode 100644
+index 00000000..ce3b1d2f
+--- /dev/null
++++ b/apps/web/src/components/sidebar/waitsOnUser.ts
+@@ -0,0 +1,204 @@
++import { useAtomValue } from "@effect/atom-react";
++import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
++import {
++  threadRuntimeIsActive,
++  type EnvironmentThreadShell,
++  type ThreadStructure,
++} from "@t3tools/client-runtime/state/shell";
++import type { ScopedThreadRef } from "@t3tools/contracts";
++import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
++import * as DateTime from "effect/DateTime";
++import * as Predicate from "effect/Predicate";
++import * as Schema from "effect/Schema";
++import { Atom } from "effect/reactivity";
++import { useEffect } from "react";
++
++import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
++import { environmentThreadDetails } from "../../state/threads";
++
++/** MCP servers whose cards end the agent's turn and are answered with the user's next message. */
++const CARD_SERVERS = new Set(["vikalpa"]);
++/** Commands that run until the user finishes a review in Plannotator. */
++const REVIEW_COMMAND =
++  /\bplannotator["']?\s+(?:t3\s+)?(?:annotate(?:-last)?|review|last|setup-goal)(?![\w-])(?!\s+--help)/;
++
++const OPEN_CARDS_KEY = "triage:open-cards";
++const OPEN_CARDS_LIMIT = 200;
++const OpenCards = Schema.Record(Schema.String, Schema.String);
++const NO_CARDS: typeof OpenCards.Type = {};
++
++type Task = EnvironmentThreadShell["pendingBackgroundTasks"][number];
++type Item = ThreadStructure["turnItems"][number];
++type Look = { readonly card: string | null; readonly reviews: ReadonlyArray<string> };
++
++const isReview = (task: Task) =>
++  task.kind !== "subagent" && REVIEW_COMMAND.test(task.command ?? task.description ?? "");
++// Some providers name a command only "Ran command"; its text is then in the thread's detail.
++const hidesCommand = (task: Task) =>
++  task.kind === "command" && task.command === undefined && !isReview(task);
++
++const isCard = (item: Item) => {
++  if (item.type !== "dynamic_tool" || item.status !== "completed") return false;
++  const server = mcpAppFromToolItem(item)?.server;
++  return server !== undefined && CARD_SERVERS.has(server);
++};
++
++/** The title of the newest card, which names what it asks. */
++export function latestCardTitle(items: ReadonlyArray<Item>): string | null {
++  const card = items.findLast(isCard);
++  const input: unknown = card?.type === "dynamic_tool" ? card.input : null;
++  return Predicate.hasProperty(input, "title") && typeof input.title === "string"
++    ? input.title
++    : null;
++}
++
++const taskItemId = (task: Task) => task.nativeItemId ?? task.taskId;
++
++/** What a thread's detail says it asks of the user outside T3 Code's own questions. */
++export function lookForAsk(items: ReadonlyArray<Item>, tasks: ReadonlyArray<Task>): Look {
++  const card = items.findLast(isCard);
++  const hidden = new Set(tasks.filter(hidesCommand).map(taskItemId));
++  return {
++    card: card?.completedAt ? DateTime.formatIso(card.completedAt) : null,
++    reviews:
++      hidden.size === 0
++        ? []
++        : items.flatMap((item) =>
++            item.type === "command_execution" && REVIEW_COMMAND.test(item.input)
++              ? [item.id, item.nativeItemRef?.nativeId ?? ""].filter((id) => hidden.has(id))
++              : [],
++          ),
++  };
++}
++
++/** Shown as T3 Code shows its own waits, so the row, its place and its snooze all follow. */
++export function asWaitingOnUser(
++  thread: EnvironmentThreadShell,
++  look: { readonly card: string | undefined; readonly reviews: ReadonlyArray<string> },
++): EnvironmentThreadShell {
++  if (thread.hasPendingUserInput || threadRuntimeIsActive(thread.runtime)) return thread;
++  const tasks = thread.pendingBackgroundTasks;
++  const waits = (task: Task) =>
++    isReview(task) || (hidesCommand(task) && look.reviews.includes(taskItemId(task)));
++  if (tasks.some(waits)) {
++    return {
++      ...thread,
++      hasPendingUserInput: true,
++      pendingUserInputAt: thread.latestRun?.completedAt ?? thread.updatedAt,
++      pendingBackgroundTasks: tasks.map((task) =>
++        waits(task) ? { ...task, awaited: true as const, needsUserAction: true as const } : task,
++      ),
++    };
++  }
++  // Wakes and other agents also write to a thread; only the user's own message answers a card.
++  // Null means the user wrote none; only a server too old to tell leaves it out.
++  const wroteAt =
++    thread.latestUserAuthoredMessageAt === undefined
++      ? thread.latestUserMessageAt
++      : thread.latestUserAuthoredMessageAt;
++  if (look.card === undefined || (wroteAt !== null && Date.parse(wroteAt) >= Date.parse(look.card)))
++    return thread;
++  return { ...thread, hasPendingUserInput: true, pendingUserInputAt: look.card };
++}
++
++/** A row reads its live thread, which lacks the wait the list marked on its own copy. */
++export function withListedWait(
++  live: EnvironmentThreadShell,
++  listed: EnvironmentThreadShell,
++): EnvironmentThreadShell {
++  if (live.hasPendingUserInput || !listed.hasPendingUserInput) return live;
++  return {
++    ...live,
++    hasPendingUserInput: true,
++    pendingUserInputAt: listed.pendingUserInputAt ?? null,
++    pendingBackgroundTasks: listed.pendingBackgroundTasks,
++  };
++}
++
++const looksAtom = Atom.family((key: string) => {
++  const targets = JSON.parse(key) as ReadonlyArray<{
++    readonly ref: ScopedThreadRef;
++    readonly tasks: ReadonlyArray<Task>;
++  }>;
++  // A string, so the sidebar hears only about a changed answer, not every change in a thread.
++  return Atom.make((get) =>
++    JSON.stringify(
++      Object.fromEntries(
++        targets.flatMap(({ ref, tasks }) => {
++          const detail = get(environmentThreadDetails.quietThreadAtom(ref));
++          return detail === null
++            ? []
++            : [[scopedThreadKey(ref), lookForAsk(detail.projection.turnItems, tasks)]];
++        }),
++      ),
++    ),
++  );
++});
++
++const waiting = new WeakMap<
++  EnvironmentThreadShell,
++  { key: string; thread: EnvironmentThreadShell }
++>();
++
++// Copies are kept per thread, so rows whose thread didn't change don't render again.
++function markWaiting(
++  threads: ReadonlyArray<EnvironmentThreadShell>,
++  looks: Readonly<Record<string, Look>>,
++  openCards: typeof OpenCards.Type,
++): ReadonlyArray<EnvironmentThreadShell> {
++  const next = threads.map((thread) => {
++    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
++    const look = { card: looks[key]?.card ?? openCards[key], reviews: looks[key]?.reviews ?? [] };
++    const lookKey = `${look.card}:${look.reviews.join()}`;
++    const kept = waiting.get(thread);
++    if (kept?.key === lookKey) return kept.thread;
++    const shown = asWaitingOnUser(thread, look);
++    waiting.set(thread, { key: lookKey, thread: shown });
++    return shown;
++  });
++  return next.some((thread, index) => thread !== threads[index]) ? next : threads;
++}
++
++/**
++ * Marks threads that wait on an unanswered card or an open review, which T3 Code reads as finished
++ * or working. The server lists no cards, so one is noted when its thread is open. Until then the
++ * unread reply keeps the thread in Needs you.
++ */
++export function useThreadsWaitingOnUser(
++  threads: ReadonlyArray<EnvironmentThreadShell>,
++  routeThreadRef: ScopedThreadRef | null,
++): ReadonlyArray<EnvironmentThreadShell> {
++  const [openCards] = useLocalStorage(OPEN_CARDS_KEY, NO_CARDS, OpenCards);
++  const routeKey = routeThreadRef === null ? null : scopedThreadKey(routeThreadRef);
++  const targets = threads.flatMap((thread) => {
++    const ref = scopeThreadRef(thread.environmentId, thread.id);
++    const tasks = thread.pendingBackgroundTasks.filter(hidesCommand);
++    return tasks.length > 0 || scopedThreadKey(ref) === routeKey ? [{ ref, tasks }] : [];
++  });
++  const looks = JSON.parse(useAtomValue(looksAtom(JSON.stringify(targets)))) as Record<
++    string,
++    Look
++  >;
++  const seen = JSON.stringify(
++    Object.entries(looks).flatMap(([key, look]) =>
++      look.card === null || look.card === openCards[key] ? [] : [[key, look.card]],
++    ),
++  );
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves cards seen in a loaded thread, so they still count once it is closed
++  useEffect(() => {
++    const cards = JSON.parse(seen) as Array<[string, string]>;
++    if (cards.length === 0) return;
++    writeLocalStorageValue(
++      OPEN_CARDS_KEY,
++      (saved) =>
++        Object.fromEntries(
++          Object.entries({ ...saved, ...Object.fromEntries(cards) })
++            .sort(([, left], [, right]) => right.localeCompare(left))
++            .slice(0, OPEN_CARDS_LIMIT),
++        ),
++      NO_CARDS,
++      OpenCards,
++    );
++  }, [seen]);
++  return markWaiting(threads, looks, openCards);
 +}
 diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
 index 67aee61e..57b2d852 100644
